@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         titleRow.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        badgeEdition = makeTag(BuildKeys.IS_PUBLIC ? "PUBLIC v5.0" : "PERSONAL AI v5.0",
+        badgeEdition = makeTag(BuildKeys.IS_PUBLIC ? "PUBLIC v5.1" : "PERSONAL AI v5.1",
             BuildKeys.IS_PUBLIC ? "#1E293B" : "#172554",
             BuildKeys.IS_PUBLIC ? "#38BDF8" : "#60A5FA");
         titleRow.addView(badgeEdition);

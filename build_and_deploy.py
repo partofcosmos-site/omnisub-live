@@ -23,8 +23,8 @@ RES_DIR = ROOT / "res"
 DIST_DIR = ROOT / "dist"
 BUILD_DIR = ROOT / "build"
 
-PERSONAL_APK = DIST_DIR / "OmniSubLive-v5.0.0-personal.apk"
-PUBLIC_APK = DIST_DIR / "OmniSubLive-v5.0.0-public.apk"
+PERSONAL_APK = DIST_DIR / "OmniSubLive-v5.1.0-personal.apk"
+PUBLIC_APK = DIST_DIR / "OmniSubLive-v5.1.0-public.apk"
 
 
 def run(cmd, check=True):
@@ -225,3 +225,24 @@ if __name__ == "__main__":
     build_apk(PERSONAL_APK)
     deploy_fleet(PERSONAL_APK)
     print("ALL_DONE_OK", flush=True)
+
+
+def send_hackatime_heartbeats():
+    cli = os.path.expandvars(r"%LOCALAPPDATA%\agy\bin\wakatime-cli.exe")
+    if not os.path.exists(cli):
+        return
+    targets = [
+        (os.path.join(ROOT, "src", "com", "dualplane", "omnisub", "OmniSubService.java"), "Java"),
+        (os.path.join(ROOT, "src", "com", "dualplane", "omnisub", "OmniSubEngine.java"), "Java"),
+        (os.path.join(ROOT, "src", "com", "dualplane", "omnisub", "MainActivity.java"), "Java"),
+        (os.path.join(ROOT, "src", "com", "dualplane", "omnisub", "ConfigStore.java"), "Java"),
+        (os.path.join(ROOT, "AndroidManifest.xml"), "XML"),
+        (os.path.join(ROOT, "build_and_deploy.py"), "Python"),
+    ]
+    sent = 0
+    for fp, lang in targets:
+        if os.path.exists(fp):
+            r = subprocess.run([cli, "--entity", fp, "--project", "omnisub-live", "--language", lang, "--write", "--plugin", "omnisub-builder/5.1.0"], capture_output=True)
+            if r.returncode == 0:
+                sent += 1
+    print(f"HACKATIME_BUILD_HEARTBEATS={sent}")

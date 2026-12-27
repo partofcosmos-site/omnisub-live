@@ -96,7 +96,10 @@ public class OmniSubService extends Service {
     private LinearLayout headerRow;
     private WindowManager.LayoutParams pillParams;
     private TextView statusText;
+    private TextView prevSubText;
     private TextView subText;
+    private volatile String lastContextPrompt = "";
+    private volatile String currentDisplayedSub = "";
     private TextView langBtn;
     private TextView fontBtn;
     private TextView lockBtn;
@@ -171,7 +174,7 @@ public class OmniSubService extends Service {
         if (hasMicPerm) fgType |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
 
         createNotifChannel();
-        Notification notif = buildNotification("v5.0 AI · " + requestedMode.toUpperCase() + " · " + shortLang(targetLang));
+        Notification notif = buildNotification("v5.1 AI · " + requestedMode.toUpperCase() + " · " + shortLang(targetLang));
         try {
             if (Build.VERSION.SDK_INT >= 29 && fgType != 0) {
                 startForeground(NOTIF_ID, notif, fgType);
@@ -201,7 +204,7 @@ public class OmniSubService extends Service {
 
         chunkEngine = new OmniSubEngine(cfg);
         chunkEngine.prewarmConnections();
-        workerPool = Executors.newFixedThreadPool(2);
+        workerPool = Executors.newFixedThreadPool(3);
         running.set(true);
         paused.set(false);
         locked.set(false);
@@ -240,7 +243,7 @@ public class OmniSubService extends Service {
         }
 
         liveSourceLabel = activeSource.toUpperCase();
-        Log.i(TAG, "OmniSub v5.0.0 AI-BUILT-IN started: mode=" + requestedMode + " active=" + activeSource + " lang=" + targetLang);
+        Log.i(TAG, "OmniSub v5.1.0 TURBO-AI started: mode=" + requestedMode + " active=" + activeSource + " lang=" + targetLang);
 
         reconfigureActiveStream();
         String testWav = intent.getStringExtra("test_wav");
@@ -376,7 +379,7 @@ public class OmniSubService extends Service {
     private void createNotifChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(
-                CHANNEL_ID, "OmniSub Live v5.0 God Stream", NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID, "OmniSub Live v5.1 Turbo AI", NotificationManager.IMPORTANCE_LOW
             );
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             nm.createNotificationChannel(ch);
@@ -395,7 +398,7 @@ public class OmniSubService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(this, CHANNEL_ID)
             : new Notification.Builder(this);
-        b.setContentTitle("OmniSub Live v5.0")
+        b.setContentTitle("OmniSub Live v5.1")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_stat_omnisub)
             .setContentIntent(piOpen)
@@ -502,6 +505,7 @@ public class OmniSubService extends Service {
             int sp = FONT_SIZES[fontIdx];
             cfg.setFontSizeSp(sp);
             if (subText != null) subText.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+            if (prevSubText != null) prevSubText.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(11f, sp * 0.78f));
         });
         headerRow.addView(fontBtn);
 
@@ -519,11 +523,22 @@ public class OmniSubService extends Service {
         });
         headerRow.addView(pauseBtn);
 
-        TextView closeBtn = makePillChip("✕", "#3F1D2B", "#FDA4AF");
+        TextView closeBtn = makePillChip("\u2715", "#3F1D2B", "#FDA4AF");
         closeBtn.setOnClickListener(v -> stopSelfClean());
         headerRow.addView(closeBtn);
 
         container.addView(headerRow);
+
+        prevSubText = new TextView(this);
+        prevSubText.setText("");
+        prevSubText.setTextColor(Color.parseColor("#94A3B8"));
+        prevSubText.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(11f, FONT_SIZES[fontIdx] * 0.78f));
+        prevSubText.setGravity(Gravity.CENTER);
+        prevSubText.setMaxLines(2);
+        prevSubText.setVisibility(View.GONE);
+        prevSubText.setPadding(0, dp(4), 0, 0);
+        prevSubText.setShadowLayer(4f, 0f, 1f, Color.BLACK);
+        container.addView(prevSubText);
 
         subText = new TextView(this);
         subText.setText("Listening live…");
@@ -603,7 +618,7 @@ public class OmniSubService extends Service {
             try { wm.updateViewLayout(pillRoot, pillParams); } catch (Exception ignored) {}
             refreshNotification(lock
                 ? "Cinema Pass-Through Locked · Tap 'Unlock Pill' to show controls"
-                : "v5.0 AI · " + activeSource.toUpperCase() + " · " + shortLang(targetLang));
+                : "v5.1 AI · " + activeSource.toUpperCase() + " · " + shortLang(targetLang));
         });
     }
 
@@ -698,7 +713,18 @@ public class OmniSubService extends Service {
         liveLastLatencyMs = latencyMs;
         if (!isErr && cfg != null) cfg.appendTranscript(text, badge + (latencyMs > 0 ? " " + latencyMs + "ms" : ""));
         Log.i(TAG, "SUB [" + badge + " " + latencyMs + "ms]: " + text.replace("\n", " / "));
+        final String prevSnap = (!isErr && currentDisplayedSub != null && !currentDisplayedSub.isEmpty() && !currentDisplayedSub.equals(text)) ? currentDisplayedSub : null;
+        if (!isErr) {
+            currentDisplayedSub = text;
+            String cleanCtx = text.replace("\n", " ").trim();
+            if (cleanCtx.length() > 140) cleanCtx = cleanCtx.substring(cleanCtx.length() - 140);
+            lastContextPrompt = cleanCtx;
+        }
         mainHandler.post(() -> {
+            if (prevSubText != null && prevSnap != null) {
+                prevSubText.setText(prevSnap);
+                prevSubText.setVisibility(View.VISIBLE);
+            }
             if (subText != null) {
                 subText.setText(text);
                 subText.setTextColor(Color.parseColor(isErr ? "#FCA5A5" : "#F8FAFC"));
@@ -861,9 +887,9 @@ public class OmniSubService extends Service {
                     short[] rawFrame = new short[rawFrameLen];
                     short[] frame = new short[frameLen16k];
 
-                    final int maxUttSamples = (int) (TARGET_RATE * 1.65);
-                    final int minPauseFlushSamples = (int) (TARGET_RATE * 0.70);
-                    final int overlapSamples = (int) (TARGET_RATE * 0.20);
+                    final int maxUttSamples = (int) (TARGET_RATE * 1.15);
+                    final int minPauseFlushSamples = (int) (TARGET_RATE * 0.50);
+                    final int overlapSamples = (int) (TARGET_RATE * 0.22);
 
                     short[] uttBuf = new short[TARGET_RATE * 3];
                     int uttLen = 0;
@@ -998,20 +1024,20 @@ public class OmniSubService extends Service {
                             System.arraycopy(frame, 0, uttBuf, uttLen, cp);
                             uttLen += cp;
 
-                            boolean pauseFlush = (uttLen >= minPauseFlushSamples && silentFrames >= 4);
+                            boolean pauseFlush = (uttLen >= minPauseFlushSamples && silentFrames >= 3);
                             boolean abortShortNoise = (uttLen < minPauseFlushSamples && silentFrames >= 5);
                             boolean maxCommit = (uttLen >= maxUttSamples);
 
                             if (abortShortNoise) {
                                 uttLen = 0; activeVoiceFrames = 0; inSpeech = false; silentFrames = 0;
                             } else if (pauseFlush) {
-                                if (activeVoiceFrames >= 6) {
+                                if (activeVoiceFrames >= 5) {
                                     byte[] wav = OmniSubEngine.pcm16ToWav(uttBuf, uttLen, TARGET_RATE);
                                     dispatchChunk(wav);
                                 }
                                 uttLen = 0; activeVoiceFrames = 0; inSpeech = false; silentFrames = 0;
                             } else if (maxCommit) {
-                                if (activeVoiceFrames >= 8) {
+                                if (activeVoiceFrames >= 6) {
                                     byte[] wav = OmniSubEngine.pcm16ToWav(uttBuf, uttLen, TARGET_RATE);
                                     dispatchChunk(wav);
                                 }
@@ -1053,7 +1079,7 @@ public class OmniSubService extends Service {
         final boolean biSnap = bilingual;
         workerPool.execute(() -> {
             if (!running.get() || paused.get()) return;
-            OmniSubEngine.Result res = chunkEngine.translateWav(wav, engineLang, biSnap, "");
+            OmniSubEngine.Result res = chunkEngine.translateWav(wav, engineLang, biSnap, lastContextPrompt);
             if (res == null || res.text == null || res.text.isEmpty()) return;
             if (mySeq < lastAppliedSeq.get()) return;
             lastAppliedSeq.set(mySeq);
