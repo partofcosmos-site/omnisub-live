@@ -174,7 +174,7 @@ public class OmniSubService extends Service {
         if (hasMicPerm) fgType |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
 
         createNotifChannel();
-        Notification notif = buildNotification("v5.1 AI · " + requestedMode.toUpperCase() + " · " + shortLang(targetLang));
+        Notification notif = buildNotification("v5.2 Turbo AI · " + requestedMode.toUpperCase() + " · " + shortLang(targetLang));
         try {
             if (Build.VERSION.SDK_INT >= 29 && fgType != 0) {
                 startForeground(NOTIF_ID, notif, fgType);
@@ -243,7 +243,7 @@ public class OmniSubService extends Service {
         }
 
         liveSourceLabel = activeSource.toUpperCase();
-        Log.i(TAG, "OmniSub v5.1.0 TURBO-AI started: mode=" + requestedMode + " active=" + activeSource + " lang=" + targetLang);
+        Log.i(TAG, "OmniSub v5.2.0 TURBO-AI started: mode=" + requestedMode + " active=" + activeSource + " lang=" + targetLang);
 
         reconfigureActiveStream();
         String testWav = intent.getStringExtra("test_wav");
@@ -379,7 +379,7 @@ public class OmniSubService extends Service {
     private void createNotifChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(
-                CHANNEL_ID, "OmniSub Live v5.1 Turbo AI", NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID, "OmniSub Live v5.2 Turbo AI", NotificationManager.IMPORTANCE_LOW
             );
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             nm.createNotificationChannel(ch);
@@ -398,7 +398,7 @@ public class OmniSubService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(this, CHANNEL_ID)
             : new Notification.Builder(this);
-        b.setContentTitle("OmniSub Live v5.1")
+        b.setContentTitle("OmniSub Live v5.2")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_stat_omnisub)
             .setContentIntent(piOpen)
@@ -618,7 +618,7 @@ public class OmniSubService extends Service {
             try { wm.updateViewLayout(pillRoot, pillParams); } catch (Exception ignored) {}
             refreshNotification(lock
                 ? "Cinema Pass-Through Locked · Tap 'Unlock Pill' to show controls"
-                : "v5.1 AI · " + activeSource.toUpperCase() + " · " + shortLang(targetLang));
+                : "v5.2 Turbo AI · " + activeSource.toUpperCase() + " · " + shortLang(targetLang));
         });
     }
 
@@ -701,9 +701,44 @@ public class OmniSubService extends Service {
         });
     }
 
+    /**
+     * Removes 1-4 duplicated boundary words caused by 220ms rolling chunk overlap
+     * so the 2-line cinema tape never stutters across consecutive chunks.
+     */
+    private static String dedupOverlap(String prev, String next) {
+        if (prev == null || prev.isEmpty() || next == null || next.isEmpty()) return next;
+        String[] pw = prev.replace("\n", " ").trim().split("\\s+");
+        String[] nw = next.replace("\n", " ").trim().split("\\s+");
+        if (pw.length == 0 || nw.length <= 2) return next;
+        int maxK = Math.min(4, Math.min(pw.length, nw.length - 1));
+        for (int k = maxK; k >= 1; k--) {
+            boolean match = true;
+            for (int i = 0; i < k; i++) {
+                String a = pw[pw.length - k + i].toLowerCase().replaceAll("[^a-z0-9]", "");
+                String b = nw[i].toLowerCase().replaceAll("[^a-z0-9]", "");
+                if (a.isEmpty() || !a.equals(b)) { match = false; break; }
+            }
+            if (match) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = k; i < nw.length; i++) {
+                    if (sb.length() > 0) sb.append(" ");
+                    sb.append(nw[i]);
+                }
+                String trimmed = sb.toString().trim();
+                return trimmed.isEmpty() ? next : OmniSubEngine.cleanText(trimmed, false);
+            }
+        }
+        return next;
+    }
+
     private void updateSubtitle(String text, String badge, boolean isErr, long latencyMs) {
-        String norm = text.toLowerCase().replaceAll("[^a-z0-9 ]", "").replaceAll("\\s+", " ").trim();
         long now = System.currentTimeMillis();
+        if (!isErr && currentDisplayedSub != null && !currentDisplayedSub.isEmpty() && (now - lastSubMs) < 5500L) {
+            text = dedupOverlap(currentDisplayedSub, text);
+            if (text == null || text.trim().isEmpty()) return;
+        }
+        final String finalText = text;
+        String norm = finalText.toLowerCase().replaceAll("[^a-z0-9 ]", "").replaceAll("\\s+", " ").trim();
         if (!isErr && !norm.isEmpty() && norm.equals(lastShownNorm) && (now - lastSubMs) < 3500L) {
             return;
         }
@@ -726,7 +761,7 @@ public class OmniSubService extends Service {
                 prevSubText.setVisibility(View.VISIBLE);
             }
             if (subText != null) {
-                subText.setText(text);
+                subText.setText(finalText);
                 subText.setTextColor(Color.parseColor(isErr ? "#FCA5A5" : "#F8FAFC"));
             }
             if (pillRoot != null) pillRoot.setAlpha(0.96f);
@@ -825,17 +860,29 @@ public class OmniSubService extends Service {
                         nativeEngine.writePcm16(frame, n);
                         Thread.sleep(50);
                     } else if (activeStreamMode == STREAM_CHUNKED) {
-                        // Dispatch 2.5s chunk to Built-In AI (Groq Whisper) for live proof
-                        int chunkSamples = Math.min(totalSamples - (pos - n), TARGET_RATE * 3);
-                        short[] chunk = new short[chunkSamples];
-                        for (int ci = 0; ci < chunkSamples; ci++) {
-                            int bi = dataOff + (pos - n + ci) * 2;
-                            chunk[ci] = (short) ((all[bi] & 0xFF) | ((all[bi + 1] & 0xFF) << 8));
+                        // Dispatch 2 overlapping 1.6s rolling chunks to verify context continuity + 2-line tape + dedup
+                        int startSample = pos - n;
+                        int c1Len = Math.min(totalSamples - startSample, (int) (TARGET_RATE * 1.65));
+                        short[] c1 = new short[c1Len];
+                        for (int ci = 0; ci < c1Len; ci++) {
+                            int bi = dataOff + (startSample + ci) * 2;
+                            c1[ci] = (short) ((all[bi] & 0xFF) | ((all[bi + 1] & 0xFF) << 8));
                         }
-                        byte[] wav = OmniSubEngine.pcm16ToWav(chunk, chunkSamples, TARGET_RATE);
-                        dispatchChunk(wav);
+                        dispatchChunk(OmniSubEngine.pcm16ToWav(c1, c1Len, TARGET_RATE));
+                        Thread.sleep(1300);
+                        int ovl = (int) (TARGET_RATE * 0.22);
+                        int c2Start = Math.max(0, startSample + c1Len - ovl);
+                        if (c2Start < totalSamples - (TARGET_RATE / 2)) {
+                            int c2Len = Math.min(totalSamples - c2Start, (int) (TARGET_RATE * 2.0));
+                            short[] c2 = new short[c2Len];
+                            for (int ci = 0; ci < c2Len; ci++) {
+                                int bi = dataOff + (c2Start + ci) * 2;
+                                c2[ci] = (short) ((all[bi] & 0xFF) | ((all[bi + 1] & 0xFF) << 8));
+                            }
+                            dispatchChunk(OmniSubEngine.pcm16ToWav(c2, c2Len, TARGET_RATE));
+                        }
                         pos = totalSamples;
-                        Thread.sleep(3500);
+                        Thread.sleep(2800);
                     } else {
                         Thread.sleep(50);
                     }
@@ -887,9 +934,14 @@ public class OmniSubService extends Service {
                     short[] rawFrame = new short[rawFrameLen];
                     short[] frame = new short[frameLen16k];
 
-                    final int maxUttSamples = (int) (TARGET_RATE * 1.15);
-                    final int minPauseFlushSamples = (int) (TARGET_RATE * 0.50);
+                    int groqKeyCount = (cfg != null) ? cfg.getEffectiveGroqKeys().length : 1;
+                    // Adaptive key-pool pacing: 1.15s Turbo for >=3 Groq keys (100 RPM), 1.75s for 2 keys, 2.60s Eco for 1-key BYOK (20 RPM)
+                    final double chunkSec = groqKeyCount >= 3 ? 1.15 : (groqKeyCount == 2 ? 1.75 : 2.60);
+                    final double pauseSec = groqKeyCount >= 3 ? 0.50 : (groqKeyCount == 2 ? 0.55 : 0.65);
+                    final int maxUttSamples = (int) (TARGET_RATE * chunkSec);
+                    final int minPauseFlushSamples = (int) (TARGET_RATE * pauseSec);
                     final int overlapSamples = (int) (TARGET_RATE * 0.22);
+                    Log.i(TAG, "Chunk pacing: " + chunkSec + "s rolling / " + pauseSec + "s pause (groqKeys=" + groqKeyCount + ")");
 
                     short[] uttBuf = new short[TARGET_RATE * 3];
                     int uttLen = 0;
@@ -1077,9 +1129,10 @@ public class OmniSubService extends Service {
         final String engineLang = ("AI Live".equalsIgnoreCase(rawLang) || "HI→EN".equalsIgnoreCase(rawLang) || "HI->EN".equalsIgnoreCase(rawLang) || "EN Live".equalsIgnoreCase(rawLang))
             ? "English" : rawLang;
         final boolean biSnap = bilingual;
+        final String freshCtx = ((System.currentTimeMillis() - lastSubMs) < 6500L) ? lastContextPrompt : "";
         workerPool.execute(() -> {
             if (!running.get() || paused.get()) return;
-            OmniSubEngine.Result res = chunkEngine.translateWav(wav, engineLang, biSnap, lastContextPrompt);
+            OmniSubEngine.Result res = chunkEngine.translateWav(wav, engineLang, biSnap, freshCtx);
             if (res == null || res.text == null || res.text.isEmpty()) return;
             if (mySeq < lastAppliedSeq.get()) return;
             lastAppliedSeq.set(mySeq);

@@ -213,7 +213,7 @@ public final class OmniSubEngine {
         return t;
     }
 
-    public Result translateWav(byte[] wavBytes, String targetLang, boolean bilingual, String ignoredPrevContext) {
+    public Result translateWav(byte[] wavBytes, String targetLang, boolean bilingual, String prevContext) {
         if (groqKeys.length == 0 && geminiKeys.length == 0 && openAiKey.isEmpty() && deepgramKey.isEmpty() && customUrl.isEmpty()) {
             return new Result("No API key set — open OmniSub > API Keys", "NO KEY", true, 0);
         }
@@ -248,9 +248,9 @@ public final class OmniSubEngine {
             if (r != null) return r;
         }
 
-        // Primary ultra-fast path: Groq Whisper with verbose_json anti-hallucination gate
+        // Primary ultra-fast path: Groq Whisper with verbose_json anti-hallucination gate + live context continuity
         if (groqKeys.length > 0 && isEnglishOut) {
-            Result r = tryGroq(wavBytes, targetLang);
+            Result r = tryGroq(wavBytes, targetLang, prevContext);
             if (r != null) return r;
         }
         if (geminiKeys.length > 0) {
@@ -290,7 +290,18 @@ public final class OmniSubEngine {
         return -1;
     }
 
-    private Result tryGroq(byte[] wavBytes, String targetLang) {
+    private static String trimContextPrompt(String ctx) {
+        if (ctx == null) return "";
+        String c = ctx.replaceAll("\\s+", " ").replace("…", "").trim();
+        if (c.length() < 4) return "";
+        if (c.length() > 110) {
+            int sp = c.indexOf(' ', c.length() - 100);
+            c = (sp > 0 && sp < c.length() - 4) ? c.substring(sp + 1).trim() : c.substring(c.length() - 100).trim();
+        }
+        return c;
+    }
+
+    private Result tryGroq(byte[] wavBytes, String targetLang, String prevContext) {
         boolean isEnTurbo = "EN Turbo".equalsIgnoreCase(targetLang);
         boolean isOriginal = "Original".equalsIgnoreCase(targetLang);
         // "English" (default) uses /audio/translations so BOTH English AND Hindi/Hinglish output clean English!
@@ -324,6 +335,10 @@ public final class OmniSubEngine {
                 if (isEnTurbo) {
                     writeFormField(body, boundary, "language", "en");
                 }
+                String cleanPrompt = trimContextPrompt(prevContext);
+                if (!cleanPrompt.isEmpty()) {
+                    writeFormField(body, boundary, "prompt", cleanPrompt);
+                }
                 body.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
                 body.write("Content-Disposition: form-data; name=\"file\"; filename=\"c.wav\"\r\n".getBytes(StandardCharsets.UTF_8));
                 body.write("Content-Type: audio/wav\r\n\r\n".getBytes(StandardCharsets.UTF_8));
@@ -346,7 +361,15 @@ public final class OmniSubEngine {
                 drainQuietly(conn.getErrorStream());
                 Log.w(TAG, "Groq HTTP " + code + " key#" + idx);
                 if (code == 429 || code >= 500) {
-                    groqCooldown[idx] = System.currentTimeMillis() + 30000L;
+                    long retryMs = 30000L;
+                    try {
+                        String ra = conn.getHeaderField("Retry-After");
+                        if (ra != null && !ra.trim().isEmpty()) {
+                            long sec = Long.parseLong(ra.trim().split("\\.")[0]);
+                            retryMs = Math.max(5000L, Math.min(45000L, sec * 1000L));
+                        }
+                    } catch (Exception ignoredRa) {}
+                    groqCooldown[idx] = System.currentTimeMillis() + retryMs;
                 } else if (code == 401 || code == 403) {
                     groqCooldown[idx] = System.currentTimeMillis() + 180000L;
                 } else {

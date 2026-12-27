@@ -23,8 +23,8 @@ RES_DIR = ROOT / "res"
 DIST_DIR = ROOT / "dist"
 BUILD_DIR = ROOT / "build"
 
-PERSONAL_APK = DIST_DIR / "OmniSubLive-v5.1.0-personal.apk"
-PUBLIC_APK = DIST_DIR / "OmniSubLive-v5.1.0-public.apk"
+PERSONAL_APK = DIST_DIR / "OmniSubLive-v5.2.0-personal.apk"
+PUBLIC_APK = DIST_DIR / "OmniSubLive-v5.2.0-public.apk"
 
 
 def run(cmd, check=True):
@@ -142,7 +142,11 @@ def build_apk(out_apk: Path):
     run(["javac", "--release", "11", "-encoding", "UTF-8", "-cp", str(ANDROID_JAR), "-d", str(classes_dir)] + java_files + r_files)
 
     class_files = sorted(glob.glob(str(classes_dir / "**" / "*.class"), recursive=True))
-    run(["cmd", "/c", str(D8), "--min-api", "29", "--lib", str(ANDROID_JAR), "--output", str(dex_dir)] + class_files)
+    d8_jar = D8.parent / "lib" / "d8.jar"
+    if d8_jar.exists():
+        run(["java", "-XX:+UseSerialGC", "-Xmx256m", "-cp", str(d8_jar), "com.android.tools.r8.D8", "--min-api", "29", "--lib", str(ANDROID_JAR), "--output", str(dex_dir)] + class_files)
+    else:
+        run(["cmd", "/c", str(D8), "--min-api", "29", "--lib", str(ANDROID_JAR), "--output", str(dex_dir)] + class_files)
 
     dex_file = dex_dir / "classes.dex"
     if not dex_file.exists():
@@ -160,7 +164,7 @@ def build_apk(out_apk: Path):
         "--out", str(out_apk),
         str(aligned_apk)
     ])
-    run(["cmd", "/c", str(APKSIGNER), "verify", "--print-certs", str(out_apk)])
+    run(["java", "-XX:+UseSerialGC", "-Xmx192m", "-jar", str(APKSIGNER.parent / "lib" / "apksigner.jar"), "verify", "--print-certs", str(out_apk)])
 
     badging = run([str(AAPT2), "dump", "badging", str(out_apk)], check=False).stdout
     if "application-icon-" not in badging:
@@ -242,7 +246,7 @@ def send_hackatime_heartbeats():
     sent = 0
     for fp, lang in targets:
         if os.path.exists(fp):
-            r = subprocess.run([cli, "--entity", fp, "--project", "omnisub-live", "--language", lang, "--write", "--plugin", "omnisub-builder/5.1.0"], capture_output=True)
+            r = subprocess.run([cli, "--entity", fp, "--project", "omnisub-live", "--language", lang, "--write", "--plugin", "omnisub-builder/5.2.0"], capture_output=True)
             if r.returncode == 0:
                 sent += 1
     print(f"HACKATIME_BUILD_HEARTBEATS={sent}")
