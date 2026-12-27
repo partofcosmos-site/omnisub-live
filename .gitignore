@@ -1,0 +1,13 @@
+# Never commit secrets, personal builds, signing keys, or build artifacts
+.env
+*.jks
+*.keystore
+build/
+dist/*personal*
+dist/*.idsig
+test_speech.wav
+patch_*.py
+bump_*.py
+src/com/dualplane/omnisub/BuildKeys.java
+__pycache__/
+*.pyc
