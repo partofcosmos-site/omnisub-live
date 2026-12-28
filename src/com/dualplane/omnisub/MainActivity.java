@@ -1,4 +1,4 @@
-package com.dualplane.omnisub;
+﻿package com.dualplane.omnisub;
 
 import android.Manifest;
 import android.app.Activity;
@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
     private Button btnAuto, btnInternal, btnMic;
     private Button[] langBtns;
     private Button btnBilingual;
-    private final String[] langs = new String[] { "AI Live", "EN Turbo", "HI→EN", "Original", "Hindi", "Bengali" };
+    private final String[] langs = new String[] { "AI Live", "EN Turbo", "HIâ†’EN", "Original", "Hindi", "Bengali" };
 
     // API Keys tab widgets
     private TextView keysSummary;
@@ -86,8 +86,8 @@ public class MainActivity extends Activity {
                 lp.weight = Math.max(0.02f, Math.min(1f, lv));
                 vuFill.setLayoutParams(lp);
                 vuLabel.setText(OmniSubService.isRunning
-                    ? ("AUDIO LEVEL · " + OmniSubService.liveSourceLabel + " · " + Math.round(lv * 100) + "%")
-                    : "AUDIO LEVEL · IDLE");
+                    ? ("AUDIO LEVEL Â· " + OmniSubService.liveSourceLabel + " Â· " + Math.round(lv * 100) + "%")
+                    : "AUDIO LEVEL Â· IDLE");
                 if (statusBanner != null && OmniSubService.isRunning && !OmniSubService.liveLastSub.isEmpty()) {
                     statusBanner.setText("LIVE (" + OmniSubService.liveSourceLabel + "): " + OmniSubService.liveLastSub.replace("\n", " "));
                     statusBanner.setTextColor(Color.parseColor("#10B981"));
@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
             BuildKeys.IS_PUBLIC ? "#38BDF8" : "#60A5FA");
         titleRow.addView(badgeEdition);
 
-        badgeVerify = makeTag(cfg.isDeviceVerified() ? "✓ VERIFIED" : "UNVERIFIED",
+        badgeVerify = makeTag(cfg.isDeviceVerified() ? "âœ“ VERIFIED" : "UNVERIFIED",
             cfg.isDeviceVerified() ? "#064E3B" : "#27272A",
             cfg.isDeviceVerified() ? "#34D399" : "#A1A1AA");
         LinearLayout.LayoutParams bvLp = new LinearLayout.LayoutParams(
@@ -226,9 +226,9 @@ public class MainActivity extends Activity {
 
         statusBanner = new TextView(this);
         String readyDesc = !BuildKeys.IS_PUBLIC
-            ? ("✓ BUILT-IN AI READY · " + cfg.getEffectiveGroqKeys().length + " Groq + " + cfg.getEffectiveGeminiKeys().length + " Gemini Keys Active")
-            : ("PUBLIC BYOK · " + cfg.totalKeyCount() + " API key(s) configured");
-        statusBanner.setText(OmniSubService.isRunning ? "LIVE · Floating pill active" : readyDesc);
+            ? ("âœ“ BUILT-IN AI READY Â· " + cfg.getEffectiveGroqKeys().length + " Groq + " + cfg.getEffectiveGeminiKeys().length + " Gemini Keys Active")
+            : ("PUBLIC BYOK Â· " + cfg.totalKeyCount() + " API key(s) configured");
+        statusBanner.setText(OmniSubService.isRunning ? "LIVE Â· Floating pill active" : readyDesc);
         statusBanner.setTextColor(Color.parseColor(OmniSubService.isRunning ? "#10B981" : "#38BDF8"));
         statusBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         statusBanner.setPadding(dp(14), dp(12), dp(14), dp(12));
@@ -244,7 +244,7 @@ public class MainActivity extends Activity {
         vcl.topMargin = dp(10);
 
         vuLabel = new TextView(this);
-        vuLabel.setText("AUDIO LEVEL · IDLE");
+        vuLabel.setText("AUDIO LEVEL Â· IDLE");
         vuLabel.setTextColor(Color.parseColor("#64748B"));
         vuLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         vuLabel.setTypeface(Typeface.DEFAULT_BOLD);
@@ -277,7 +277,7 @@ public class MainActivity extends Activity {
         p.addView(modeRow);
 
         TextView modeHint = new TextView(this);
-        modeHint.setText("AI Live uses Built-In Groq Whisper Large v3 + Gemini 3.1 AI — works on songs, lyrics, movies with heavy music, and automatic Hindi→English.");
+        modeHint.setText("AI Live uses Built-In Groq Whisper Large v3 + Gemini 3.1 AI â€” works on songs, lyrics, movies with heavy music, and automatic Hindiâ†’English.");
         modeHint.setTextColor(Color.parseColor("#64748B"));
         modeHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         modeHint.setPadding(0, dp(6), 0, 0);
@@ -319,7 +319,7 @@ public class MainActivity extends Activity {
 
         Button stopBtn = makeSecondaryButton("Stop Floating Pill", v -> {
             startService(new Intent(this, OmniSubService.class).setAction(OmniSubService.ACTION_STOP));
-            statusBanner.setText("STOPPED · Ready anytime");
+            statusBanner.setText("STOPPED Â· Ready anytime");
             statusBanner.setTextColor(Color.parseColor("#94A3B8"));
         });
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
@@ -371,17 +371,17 @@ public class MainActivity extends Activity {
             p.addView(row, rlp);
         }
 
-        addSectionLabel(p, "Soniox API Key (79ms Real-Time HI→EN WebSocket · India Edge)");
-        edSoniox = makeInput("Soniox Key... (best for instant Hindi→English movie translation)", false);
+        addSectionLabel(p, "Soniox API Key (79ms Real-Time HIâ†’EN WebSocket Â· India Edge)");
+        edSoniox = makeInput("Soniox Key... (best for instant Hindiâ†’English movie translation)", false);
         edSoniox.setText(cfg.getSonioxKey());
         p.addView(edSoniox);
 
-        addSectionLabel(p, "Deepgram API Key (Nova-3 WebSocket · $200 Free Credit)");
+        addSectionLabel(p, "Deepgram API Key (Nova-3 WebSocket Â· $200 Free Credit)");
         edDeepgram = makeInput("Deepgram Token... (~150ms word-by-word streaming)", false);
         edDeepgram.setText(cfg.getDeepgramKey());
         p.addView(edDeepgram);
 
-        addSectionLabel(p, "Groq API Keys (1 per line · HI→EN Cloud Fallback)");
+        addSectionLabel(p, "Groq API Keys (1 per line Â· HIâ†’EN Cloud Fallback)");
         edGroq = makeInput("gsk_... (paste 1 or more keys)", true);
         edGroq.setText(cfg.getRawGroqKeys());
         p.addView(edGroq);
@@ -397,7 +397,7 @@ public class MainActivity extends Activity {
         gmRow.addView(btnGroqTurbo, new LinearLayout.LayoutParams(0, dp(36), 1f));
         p.addView(gmRow, gmLp);
 
-        addSectionLabel(p, "Google Gemini API Keys (1 per line · Bengali/Bilingual)");
+        addSectionLabel(p, "Google Gemini API Keys (1 per line Â· Bengali/Bilingual)");
         edGemini = makeInput("AIzaSy... (used for Bengali/Hindi/Bilingual + failover)", true);
         edGemini.setText(cfg.getRawGeminiKeys());
         p.addView(edGemini);
@@ -408,7 +408,7 @@ public class MainActivity extends Activity {
         p.addView(edOpenAi);
 
         addSectionLabel(p, "Custom OpenAI-Compatible Endpoint (Local Whisper / OmniRoute)");
-        edCustomUrl = makeInput("https://your-host/v1  or  http://192.168.0.7:20128/v1", false);
+        edCustomUrl = makeInput("https://your-host/v1  or  http://localhost:8080/v1", false);
         edCustomUrl.setText(cfg.getCustomBaseUrl());
         p.addView(edCustomUrl);
 
@@ -639,7 +639,7 @@ public class MainActivity extends Activity {
 
     private void runLiveKeyTests() {
         saveKeysFromInputs();
-        keyTestOutput.setText("Probing configured streaming & cloud providers live…");
+        keyTestOutput.setText("Probing configured streaming & cloud providers liveâ€¦");
         keyTestOutput.setTextColor(Color.parseColor("#38BDF8"));
         new Thread(() -> {
             StringBuilder sb = new StringBuilder();
@@ -687,17 +687,17 @@ public class MainActivity extends Activity {
         refreshAllUi();
         String srv = cfg.getAuthServerUrl();
         if (srv.isEmpty()) {
-            verifyLog.setText("✓ DEVICE VERIFIED ON PHONE\nAccount: " + cfg.getAccountEmail()
+            verifyLog.setText("âœ“ DEVICE VERIFIED ON PHONE\nAccount: " + cfg.getAccountEmail()
                 + "\nDevice ID: " + cfg.getDeviceFingerprint()
                 + "\nTrust Token: HMAC-SHA256 bound (" + cfg.getVerifiedAt() + ")");
             verifyLog.setTextColor(Color.parseColor("#34D399"));
             toast("Device verified!");
         } else {
-            verifyLog.setText("Phone OTP verified! Contacting auth server…");
+            verifyLog.setText("Phone OTP verified! Contacting auth serverâ€¦");
             new Thread(() -> {
                 String res = OmniSubEngine.verifyRemoteAccount(srv, cfg.getAccountEmail(), cfg.getAuthApiToken(), cfg.getDeviceFingerprint());
                 uiHandler.post(() -> {
-                    verifyLog.setText("✓ DEVICE VERIFIED ON PHONE\nServer Check: " + res
+                    verifyLog.setText("âœ“ DEVICE VERIFIED ON PHONE\nServer Check: " + res
                         + "\nDevice ID: " + cfg.getDeviceFingerprint());
                     verifyLog.setTextColor(Color.parseColor("#34D399"));
                 });
@@ -708,7 +708,7 @@ public class MainActivity extends Activity {
     private void refreshHistoryView() {
         if (transcriptView == null) return;
         String txt = cfg.getTranscriptPlainText();
-        transcriptView.setText(txt.isEmpty() ? "No subtitles captured yet.\nStart live subtitles on the Live tab — every line is logged here automatically for .SRT export." : txt);
+        transcriptView.setText(txt.isEmpty() ? "No subtitles captured yet.\nStart live subtitles on the Live tab â€” every line is logged here automatically for .SRT export." : txt);
     }
 
     private void refreshAllUi() {
@@ -732,19 +732,19 @@ public class MainActivity extends Activity {
 
         int gCount = cfg.getEffectiveGroqKeys().length;
         int mCount = cfg.getEffectiveGeminiKeys().length;
-        keysSummary.setText((BuildKeys.IS_PUBLIC ? "Public Edition (BYOK) · " : "God Edition (On-Device + BYOK) · ")
+        keysSummary.setText((BuildKeys.IS_PUBLIC ? "Public Edition (BYOK) Â· " : "God Edition (On-Device + BYOK) Â· ")
             + "On-Device=" + (NativeStreamEngine.isSupported() ? "READY" : "OFF")
             + (cfg.getSonioxKey().isEmpty() ? "" : ", Soniox=1")
             + (cfg.getDeepgramKey().isEmpty() ? "" : ", Deepgram=1")
             + ", Groq=" + gCount + ", Gemini=" + mCount);
 
         boolean ver = cfg.isDeviceVerified();
-        badgeVerify.setText(ver ? "✓ VERIFIED" : "UNVERIFIED");
+        badgeVerify.setText(ver ? "âœ“ VERIFIED" : "UNVERIFIED");
         badgeVerify.setBackground(rounded(ver ? "#064E3B" : "#27272A", null, 8));
         badgeVerify.setTextColor(Color.parseColor(ver ? "#34D399" : "#A1A1AA"));
 
         acctStatusCard.setText(
-            (ver ? "✓ VERIFIED DEVICE\n" : "○ NOT YET VERIFIED\n")
+            (ver ? "âœ“ VERIFIED DEVICE\n" : "â—‹ NOT YET VERIFIED\n")
             + "Account: " + (cfg.getAccountEmail().isEmpty() ? "Guest / Local BYOK" : cfg.getAccountEmail()) + "\n"
             + "Device ID: " + cfg.getDeviceFingerprint() + " (" + Build.MODEL + ")"
             + (ver ? ("\nVerified At: " + cfg.getVerifiedAt()) : "")
@@ -884,7 +884,7 @@ public class MainActivity extends Activity {
                 .putExtra(OmniSubService.EXTRA_BILINGUAL, cfg.isBilingual());
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
             else startService(svc);
-            statusBanner.setText("LIVE · Mic mode active (" + cfg.getLang() + ")");
+            statusBanner.setText("LIVE Â· Mic mode active (" + cfg.getLang() + ")");
             statusBanner.setTextColor(Color.parseColor("#10B981"));
             moveTaskToBack(true);
         } else {
@@ -907,7 +907,7 @@ public class MainActivity extends Activity {
                     .putExtra(OmniSubService.EXTRA_RESULT_DATA, data);
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
                 else startService(svc);
-                statusBanner.setText("LIVE · " + cfg.getMode().toUpperCase() + " active (" + cfg.getLang() + ")");
+                statusBanner.setText("LIVE Â· " + cfg.getMode().toUpperCase() + " active (" + cfg.getLang() + ")");
                 statusBanner.setTextColor(Color.parseColor("#10B981"));
                 moveTaskToBack(true);
             } else if ("auto".equals(cfg.getMode())) {
@@ -918,11 +918,11 @@ public class MainActivity extends Activity {
                     .putExtra(OmniSubService.EXTRA_BILINGUAL, cfg.isBilingual());
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
                 else startService(svc);
-                statusBanner.setText("LIVE · Smart Auto fell back to Mic (" + cfg.getLang() + ")");
+                statusBanner.setText("LIVE Â· Smart Auto fell back to Mic (" + cfg.getLang() + ")");
                 statusBanner.setTextColor(Color.parseColor("#F59E0B"));
                 moveTaskToBack(true);
             } else {
-                statusBanner.setText("Internal capture canceled — switch to Smart Auto or Mic");
+                statusBanner.setText("Internal capture canceled â€” switch to Smart Auto or Mic");
                 statusBanner.setTextColor(Color.parseColor("#F59E0B"));
             }
         }
