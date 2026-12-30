@@ -243,7 +243,7 @@ public class OmniSubService extends Service {
         }
 
         liveSourceLabel = activeSource.toUpperCase();
-        Log.i(TAG, "OmniSub v5.2.0 TURBO-AI started: mode=" + requestedMode + " active=" + activeSource + " lang=" + targetLang);
+        Log.i(TAG, "OmniSub v5.2.1 TURBO-AI started: mode=" + requestedMode + " active=" + activeSource + " lang=" + targetLang);
 
         reconfigureActiveStream();
         String testWav = intent.getStringExtra("test_wav");

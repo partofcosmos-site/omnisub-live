@@ -23,8 +23,8 @@ RES_DIR = ROOT / "res"
 DIST_DIR = ROOT / "dist"
 BUILD_DIR = ROOT / "build"
 
-PERSONAL_APK = DIST_DIR / "OmniSubLive-v5.2.0-personal.apk"
-PUBLIC_APK = DIST_DIR / "OmniSubLive-v5.2.0-public.apk"
+PERSONAL_APK = DIST_DIR / "OmniSubLive-v5.2.1-personal.apk"
+PUBLIC_APK = DIST_DIR / "OmniSubLive-v5.2.1-public.apk"
 
 
 def run(cmd, check=True):
